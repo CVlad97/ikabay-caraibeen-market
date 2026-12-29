@@ -31,13 +31,24 @@ interface Review {
   user_id: string;
 }
 
-interface CartItem {
+type CartItem = {
   id: string;
   name: string;
   price: number;
   currency: string;
   quantity: number;
   image: string | null;
+};
+
+function isCartItem(value: unknown): value is CartItem {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const item = value as Record<string, unknown>;
+  return typeof item.id === 'string' && item.id.length > 0
+    && typeof item.name === 'string'
+    && typeof item.price === 'number' && Number.isFinite(item.price) && item.price >= 0
+    && typeof item.currency === 'string' && item.currency.length > 0
+    && typeof item.quantity === 'number' && Number.isSafeInteger(item.quantity) && item.quantity > 0
+    && (item.image === null || typeof item.image === 'string');
 }
 
 const ProductDetail = () => {
@@ -129,7 +140,17 @@ const ProductDetail = () => {
       }
     } else {
       // Update existing cart
-      const existingItems: CartItem[] = Array.isArray(cart.cart_items) ? cart.cart_items as CartItem[] : [];
+      // Never silently overwrite existing cart data if its JSON shape is invalid.
+      const rawItems = cart.cart_items;
+      if (!Array.isArray(rawItems) || !rawItems.every(isCartItem)) {
+        toast({
+          title: "Panier à vérifier",
+          description: "Le panier contient des données inattendues. Aucune modification n'a été effectuée.",
+          variant: "destructive",
+        });
+        return;
+      }
+      const existingItems: CartItem[] = rawItems;
       const existingItemIndex = existingItems.findIndex((item) => item.id === product.id);
 
       let updatedItems: CartItem[];
